@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>D&D 3D Модели — Загрузчик для Prusa MINI+</title>
+  <style>
+    :root {
+      --bg: #0f1218;
+      --card: #171c26;
+      --card-hover: #1e2533;
+      --border: #2a3346;
+      --text: #e6ebf5;
+      --muted: #93a1bc;
+      --accent: #5b8cff;
+      --accent-hover: #4778eb;
+      --green: #2ecc71;
+      --orange: #f39c12;
+      --red: #e74c3c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 24px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    .subtitle { color: var(--muted); margin-bottom: 18px; font-size: 14px; }
+    .notice {
+      background: #1b2232;
+      border: 1px solid #334263;
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      font-size: 13.5px;
+    }
+    .notice strong { color: #fff; }
+    code {
+      background: #11151d;
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: Consolas, monospace;
+      font-size: 12.5px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 16px;
+      padding: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      padding: 9px 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: #252e40;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover { background: #2f3a50; }
+    button.danger {
+      background: #3a2024;
+      color: #ffb3b3;
+      border: 1px solid #5c2b32;
+    }
+    button.danger:hover { background: #4d272c; }
+    .stats {
+      margin-left: auto;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .stats b { color: var(--text); }
+    .batch-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    select, input[type="text"] {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 13.5px;
+    }
+    .list {
+      display: grid;
+      gap: 8px;
+    }
+    .item {
+      display: grid;
+      grid-template-columns: 34px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      transition: background 0.12s, opacity 0.15s;
+    }
+    .item:hover { background: var(--card-hover); }
+    .item.done { opacity: 0.55; border-color: #234733; }
+    .item.skipped { opacity: 0.45; border-color: #4a2a2a; }
+    .num {
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 13px;
+      text-align: center;
+    }
+    .info { min-width: 0; }
+    .title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    a.model-link {
+      color: #8ab4ff;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14px;
+      word-break: break-all;
+    }
+    a.model-link:hover { text-decoration: underline; }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #121620;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .badge.note { border-color: #70531c; color: #f7c96e; background: #261e10; }
+    .badge.cat { border-color: #2f4b7a; color: #9ec0ff; background: #131f33; }
+    .badge.warn { border-color: #6b3030; color: #ff9c9c; background: #291515; }
+    .url-sub {
+      color: var(--muted);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    label.chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      user-select: none;
+    }
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      accent-color: var(--green);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Загрузчик 3D-моделей для D&amp;D (Prusa MINI+ / клетка 25.4 мм)</h1>
+    <div class="subtitle">62 уникальные ссылки из чата (дубликаты уже убраны). Прогресс автоматически сохраняется в браузере.</div>
+
+    <div class="notice">
+      <strong>Почему на file:// открылась только 1 вкладка:</strong> Chrome блокирует 2–10-ю вкладки, а фокус сразу перекидывает на открывшийся сайт (на скриншоте разрешение было выдано для <code>thingiverse.com</code>, а нужно для <b>этой</b> вкладки — но для <code>file://</code> Chrome иногда вообще не запоминает разрешение на всплывающие окна).<br/>
+      <strong>Два рабочих способа без блокировок:</strong><br/>
+      1) <b>Закладки Chrome (самый быстрый):</b> импортируйте готовый файл <code>c:\Users\Artem\Downloads\DnD\dnd_models_bookmarks.html</code> (в Chrome нажмите <code>Ctrl+Shift+O</code> → <code>⋮</code> → «Импорт закладок»). Там уже есть папки «Пачка 1-10», «Пачка 11-20» и т.д. — кликните по папке <b>колёсиком мыши</b> или <b>ПКМ → «Открыть все (10)»</b>.<br/>
+      2) <b>Клик колёсиком мыши по ссылкам ниже</b> — открывает вкладки в фоне, не уводя с этой страницы.<br/>
+      <strong>Куда сохранять архивы/модели:</strong> <code>c:\Users\Artem\Downloads\DnD\3D_models_raw</code>
+    </div>
+
+    <div class="controls">
+      <button id="openNext10Btn">Открыть следующие 10 нескачанных</button>
+      <button id="openNext5Btn" class="secondary">Открыть следующие 5</button>
+      <button id="copyNext10Btn" class="secondary">Скопировать 10 URL</button>
+      <button id="resetBtn" class="danger">Сбросить отметки</button>
+      <div class="stats" id="stats"></div>
+    </div>
+
+    <div class="batch-bar" id="batchBar"></div>
+
+    <div class="filters">
+      <select id="platformFilter">
+        <option value="all">Все площадки</option>
+        <option value="Thingiverse">Thingiverse</option>
+        <option value="Printables">Printables</option>
+        <option value="MakerWorld">MakerWorld</option>
+        <option value="Cults3D">Cults3D</option>
+        <option value="3DFinder / Polyzon">3DFinder / Polyzon</option>
+      </select>
+      <select id="catFilter">
+        <option value="all">Все категории</option>
+        <option value="Дома и таверны">Дома и таверны</option>
+        <option value="Башни и укрепления">Башни и укрепления</option>
+        <option value="Руины">Руины</option>
+        <option value="Стены, ворота и модульный террейн">Стены, ворота и модульный террейн</option>
+        <option value="Скаттер и платформы">Скаттер и платформы</option>
+        <option value="Сборник / профиль">Сборник / профиль</option>
+        <option value="Sci-Fi / WW2 (проверить)">Sci-Fi / WW2 (проверить)</option>
+        <option value="Без названия в URL (Thingiverse)">Без названия в URL (Thingiverse)</option>
+      </select>
+      <select id="statusFilter">
+        <option value="all">Все статусы</option>
+        <option value="pending">Только нескачанные</option>
+        <option value="done">Только скачанные</option>
+        <option value="skipped">Только пропущенные</option>
+      </select>
+      <input type="text" id="searchInput" placeholder="Поиск по названию или ID..." style="flex: 1; min-width: 220px;" />
+    </div>
+
+    <div class="list" id="modelList"></div>
+  </div>
+
+  <script>
+    const MODELS = [
+      { id: "tv-4662707", title: "Thingiverse #4662707", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:4662707" },
+      { id: "tv-6351999", title: "Thingiverse #6351999", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:6351999" },
+      { id: "tv-2383788", title: "Thingiverse #2383788", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:2383788" },
+      { id: "tv-4840303", title: "Thingiverse #4840303", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:4840303" },
+      { id: "tv-2762318", title: "Thingiverse #2762318", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:2762318" },
+      { id: "tv-2341844", title: "Thingiverse #2341844", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:2341844" },
+      { id: "tv-4490583", title: "Thingiverse #4490583", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:4490583" },
+      { id: "tv-6602490", title: "Thingiverse #6602490", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:6602490" },
+      { id: "tv-2578695", title: "Thingiverse #2578695", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:2578695" },
+      { id: "tv-3575780", title: "Thingiverse #3575780", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:3575780" },
+      { id: "tv-1644469", title: "Thingiverse #1644469", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:1644469" },
+      { id: "tv-2528937", title: "Thingiverse #2528937", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:2528937" },
+      { id: "tv-1690807", title: "Thingiverse #1690807", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:1690807" },
+      { id: "tv-4658024", title: "Thingiverse #4658024", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:4658024" },
+      { id: "tv-2379715", title: "Thingiverse #2379715", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:2379715" },
+      { id: "tv-2802991", title: "Thingiverse #2802991", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:2802991" },
+      { id: "tv-2162087", title: "Thingiverse #2162087", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:2162087", note: "без корабля" },
+      { id: "tv-1839350", title: "Thingiverse #1839350", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:1839350" },
+      { id: "tv-2283638", title: "Thingiverse #2283638", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:2283638" },
+      { id: "tv-2209949", title: "Thingiverse #2209949", platform: "Thingiverse", cat: "Без названия в URL (Thingiverse)", url: "https://www.thingiverse.com/thing:2209949" },
+
+      { id: "pr-58559", title: "Fantasy Ruins Modular Building Set (Gaming Terrain)", platform: "Printables", cat: "Руины", url: "https://www.printables.com/model/58559-fantasy-ruins-modular-building-set-gaming-terrain" },
+      { id: "pr-985303", title: "D&D Fantasy Terrain", platform: "Printables", cat: "Стены, ворота и модульный террейн", url: "https://www.printables.com/model/985303-dd-fantasy-terrain" },
+      { id: "pr-86440", title: "Wooden Fantasy House", platform: "Printables", cat: "Дома и таверны", url: "https://www.printables.com/model/86440-wooden-fantasy-house" },
+      { id: "pr-1619348", title: "Fantasy Houses", platform: "Printables", cat: "Дома и таверны", url: "https://www.printables.com/model/1619348-fantasy-houses" },
+      { id: "pr-176316", title: "Fantasy Viking Palisade Gate 28mm", platform: "Printables", cat: "Стены, ворота и модульный террейн", url: "https://www.printables.com/model/176316-fantasy-viking-palisade-gate-28mm" },
+      { id: "pr-udos", title: "Профиль @Udos3DWorld (сборник моделей)", platform: "Printables", cat: "Сборник / профиль", url: "https://www.printables.com/@Udos3DWorld/models", note: "Сборник из кучи моделей" },
+      { id: "pr-738732", title: "Modular Terrain for Relicblade", platform: "Printables", cat: "Стены, ворота и модульный террейн", url: "https://www.printables.com/model/738732-modular-terrain-for-relicblade" },
+      { id: "pr-1189834", title: "Modular Medieval RPG House (FDM Friendly D&D Terrain)", platform: "Printables", cat: "Дома и таверны", url: "https://www.printables.com/model/1189834-modular-medieval-rpg-house-fdm-friendly-dd-terrain", note: "FDM friendly" },
+      { id: "pr-1571061", title: "Compact and Modular Wargaming Terrain System", platform: "Printables", cat: "Стены, ворота и модульный террейн", url: "https://www.printables.com/model/1571061-compact-and-modular-wargaming-terrain-system" },
+      { id: "pr-275904", title: "Flexible Dungeon Walls", platform: "Printables", cat: "Стены, ворота и модульный террейн", url: "https://www.printables.com/model/275904-flexible-dungeon-walls", note: "Был дубль в чате" },
+      { id: "pr-185658", title: "Dungeon Stick Village Terrain", platform: "Printables", cat: "Дома и таверны", url: "https://www.printables.com/model/185658-dungeon-stick-village-terrain" },
+
+      { id: "cu-lodge", title: "Modular Medieval Lodge Tavern STL 28mm (Tudor)", platform: "Cults3D", cat: "Дома и таверны", url: "https://cults3d.com/ru/3d-model/igra/modular-medieval-lodge-tavern-stl-28mm-timber-framed-rpg-building-tudor-styl" },
+      { id: "cu-ruins", title: "Modular Ruins Stone Walls Starter Set", platform: "Cults3D", cat: "Руины", url: "https://cults3d.com/en/3d-model/game/modular-ruins-stone-walls-starter-set-tabletop-terrain" },
+
+      { id: "3df-2982133", title: "Ruined by The Breach (MakerWorld 2982133)", platform: "3DFinder / Polyzon", cat: "Руины", url: "https://3dfinder.io/model/makerworld/2982133-ruined-by-the-breach?lang=en" },
+      { id: "pz-2914193", title: "MakerWorld #2914193 (через Polyzon)", platform: "3DFinder / Polyzon", cat: "Стены, ворота и модульный террейн", url: "https://polyzon.org/model/makerworld/mw-2914193" },
+
+      { id: "mw-762483", title: "SciFi Gothic Terrain Full Buildings", platform: "MakerWorld", cat: "Sci-Fi / WW2 (проверить)", url: "https://makerworld.com/en/models/762483-scifi-gothic-terrain-full-buildings?from=search#profileId-1850375", warn: "Sci-Fi" },
+      { id: "mw-3037743", title: "Modular Gothic Terrain", platform: "MakerWorld", cat: "Стены, ворота и модульный террейн", url: "https://makerworld.com/en/models/3037743-modular-gothic-terrain?from=search#profileId-3415403" },
+      { id: "mw-2913698", title: "Gothic Cities Armoury Fantasy Wargame Terrain", platform: "MakerWorld", cat: "Дома и таверны", url: "https://makerworld.com/en/models/2913698-gothic-cities-armoury-fantasy-wargame-terrain?from=search#profileId-3259051" },
+      { id: "mw-2511301", title: "WW2 Ruined House Tabletop Wargames", platform: "MakerWorld", cat: "Sci-Fi / WW2 (проверить)", url: "https://makerworld.com/en/models/2511301-ww2-ruined-house-tabletop-wargames?from=search#profileId-2761792", warn: "WW2" },
+      { id: "mw-2734813", title: "Tabletop Terrain Wooden Palisade Gate & Wall", platform: "MakerWorld", cat: "Стены, ворота и модульный террейн", url: "https://makerworld.com/en/models/2734813-tabletop-terrain-wooden-palisade-gate-wall?from=search#profileId-3031645" },
+      { id: "mw-2810786", title: "Modular Ruined House 28mm Wargaming Terrain", platform: "MakerWorld", cat: "Руины", url: "https://makerworld.com/en/models/2810786-modular-ruined-house-28mm-wargaming-terrain?from=search#profileId-3128454", note: "Также был на Polyzon" },
+      { id: "mw-2204769", title: "Ravenwatch Viking Lookout Tower", platform: "MakerWorld", cat: "Башни и укрепления", url: "https://makerworld.com/en/models/2204769-ravenwatch-viking-lookout-tower?from=search#profileId-2395889" },
+      { id: "mw-3381358", title: "Ruin House 2", platform: "MakerWorld", cat: "Руины", url: "https://makerworld.com/en/models/3381358-ruin-house-2?from=search#profileId-3847197" },
+      { id: "mw-1969068", title: "Ruined Fantasy House D&D Terrain", platform: "MakerWorld", cat: "Руины", url: "https://makerworld.com/en/models/1969068-ruined-fantasy-house-dnd-terrain?from=search#profileId-2117017", note: "Был дубль в чате" },
+      { id: "mw-3520452", title: "Ruin House 3 (No Supports)", platform: "MakerWorld", cat: "Руины", url: "https://makerworld.com/en/models/3520452-ruin-house-3-no-supports?from=search#profileId-4023841", note: "No Supports" },
+      { id: "mw-2928613", title: "Ruined Watchtower Modular 3-Level Terrain D&D", platform: "MakerWorld", cat: "Башни и укрепления", url: "https://makerworld.com/en/models/2928613-ruined-watchtower-modular-3-level-terrain-dnd?from=search#profileId-3278173" },
+      { id: "mw-2792199", title: "Old Ruin", platform: "MakerWorld", cat: "Руины", url: "https://makerworld.com/en/models/2792199-old-ruin?from=search#profileId-3104922" },
+      { id: "mw-1294288", title: "Ruined Urban Building Diorama Wargame Terrain", platform: "MakerWorld", cat: "Руины", url: "https://makerworld.com/en/models/1294288-ruined-urban-building-diorama-wargame-terrain?from=search#profileId-1325114" },
+      { id: "mw-1507799", title: "Simple Miniature D&D Platform", platform: "MakerWorld", cat: "Скаттер и платформы", url: "https://makerworld.com/en/models/1507799-simple-miniature-d-d-platform?from=search#profileId-1578194" },
+      { id: "mw-2630587", title: "Watchtower 1", platform: "MakerWorld", cat: "Башни и укрепления", url: "https://makerworld.com/en/models/2630587-watchtower-1?from=search#profileId-2904685" },
+      { id: "mw-2229734", title: "Ruine v4f - The Forgotten Ruins", platform: "MakerWorld", cat: "Руины", url: "https://makerworld.com/en/models/2229734-ruine-v4f-the-forgotten-ruins?from=search#profileId-2425718" },
+      { id: "mw-3148844", title: "Ruined Stone Tower RPG Tabletop Fantasy Terrain", platform: "MakerWorld", cat: "Башни и укрепления", url: "https://makerworld.com/en/models/3148844-ruined-stone-tower-rpg-tabletop-fantasy-terrain?from=search#profileId-3556541" },
+      { id: "mw-3017548", title: "Ruined Keep", platform: "MakerWorld", cat: "Башни и укрепления", url: "https://makerworld.com/en/models/3017548-ruined-keep?from=search#profileId-3389934" },
+      { id: "mw-3343328", title: "D&D Ruins Scatter Terrain Cover (4 pieces)", platform: "MakerWorld", cat: "Скаттер и платформы", url: "https://makerworld.com/en/models/3343328-dnd-ruins-scatter-terrain-cover-4-pieces?from=search#profileId-3798800" },
+      { id: "mw-2402672", title: "Industrial Imperium Set D Modular Terrain", platform: "MakerWorld", cat: "Sci-Fi / WW2 (проверить)", url: "https://makerworld.com/en/models/2402672-industrial-imperium-set-d-modular-terrain?from=search#profileId-2633644", warn: "Sci-Fi / 40k" },
+      { id: "mw-3032296", title: "Modular Ruined European Townhouse 28mm Wargaming", platform: "MakerWorld", cat: "Руины", url: "https://makerworld.com/en/models/3032296-modular-ruined-european-townhouse-28mm-wargaming?from=search#profileId-3408351" },
+      { id: "mw-1913658", title: "Ruine v4b - The Forgotten Ruins", platform: "MakerWorld", cat: "Руины", url: "https://makerworld.com/en/models/1913658-ruine-v4b-the-forgotten-ruins?from=search#profileId-2052395" },
+      { id: "mw-2845116", title: "Forgotten Village 1e - The Prison", platform: "MakerWorld", cat: "Дома и таверны", url: "https://makerworld.com/en/models/2845116-forgotten-village-1e-the-prison?from=search#profileId-3172366" },
+      { id: "mw-2340788", title: "Guard Watchtower D&D Terrain (No Supports)", platform: "MakerWorld", cat: "Башни и укрепления", url: "https://makerworld.com/en/models/2340788-guard-watchtower-dnd-terrain-no-supports?from=search#profileId-2568699", note: "No Supports" },
+      { id: "mw-902583", title: "Fantasy Commoner House D&D Wargaming Terrain", platform: "MakerWorld", cat: "Дома и таверны", url: "https://makerworld.com/ru/models/902583-fantasy-commoner-house-dnd-wargaming-terrain#profileId-861953" },
+      { id: "mw-2069379", title: "Small Ruined Cottage D&D Terrain", platform: "MakerWorld", cat: "Руины", url: "https://makerworld.com/ru/models/2069379-small-ruined-cottage-dnd-terrain#profileId-2255127" },
+      { id: "mw-933350", title: "Huge Fantasy Tavern Inn D&D Terrain", platform: "MakerWorld", cat: "Дома и таверны", url: "https://makerworld.com/ru/models/933350-huge-fantasy-tavern-inn-dnd-terrain#profileId-897678" }
+    ];
+
+    const STORAGE_KEY = "dnd_3d_models_state_v1";
+    let state = {};
+    try {
+      state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    } catch { state = {}; }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getStatus(id) {
+      return state[id] || "pending"; // pending | done | skipped
+    }
+
+    function setStatus(id, status) {
+      if (status === "pending") delete state[id];
+      else state[id] = status;
+      saveState();
+      render();
+    }
+
+    function getFilteredModels() {
+      const pf = document.getElementById("platformFilter").value;
+      const cf = document.getElementById("catFilter").value;
+      const sf = document.getElementById("statusFilter").value;
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+
+      return MODELS.filter(m => {
+        if (pf !== "all" && m.platform !== pf) return false;
+        if (cf !== "all" && m.cat !== cf) return false;
+        const st = getStatus(m.id);
+        if (sf !== "all" && st !== sf) return false;
+        if (q && !m.title.toLowerCase().includes(q) && !m.url.toLowerCase().includes(q) && !m.cat.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function openUrls(items) {
+      if (!items.length) {
+        alert("Нет подходящих нескачанных моделей для открытия.");
+        return;
+      }
+      items.forEach(m => {
+        window.open(m.url, "_blank", "noopener");
+      });
+    }
+
+    function renderBatches() {
+      const bar = document.getElementById("batchBar");
+      bar.innerHTML = "";
+      const batchSize = 10;
+      for (let i = 0; i < MODELS.length; i += batchSize) {
+        const start = i + 1;
+        const end = Math.min(i + batchSize, MODELS.length);
+        const slice = MODELS.slice(i, i + batchSize);
+        const doneCount = slice.filter(m => getStatus(m.id) !== "pending").length;
+        const btn = document.createElement("button");
+        btn.className = "secondary";
+        btn.textContent = `Пачка ${start}–${end} (${doneCount}/${slice.length})`;
+        btn.onclick = () => openUrls(slice);
+        bar.appendChild(btn);
+      }
+    }
+
+    function render() {
+      const done = MODELS.filter(m => getStatus(m.id) === "done").length;
+      const skipped = MODELS.filter(m => getStatus(m.id) === "skipped").length;
+      const pending = MODELS.length - done - skipped;
+      document.getElementById("stats").innerHTML =
+        `Всего: <b>${MODELS.length}</b> · Скачано: <b style="color:var(--green)">${done}</b> · Пропущено: <b style="color:var(--orange)">${skipped}</b> · Осталось: <b>${pending}</b>`;
+
+      renderBatches();
+
+      const listEl = document.getElementById("modelList");
+      listEl.innerHTML = "";
+      const filtered = getFilteredModels();
+
+      filtered.forEach(m => {
+        const idx = MODELS.indexOf(m) + 1;
+        const st = getStatus(m.id);
+
+        const row = document.createElement("div");
+        row.className = "item" + (st === "done" ? " done" : st === "skipped" ? " skipped" : "");
+
+        const num = document.createElement("div");
+        num.className = "num";
+        num.textContent = `#${idx}`;
+
+        const info = document.createElement("div");
+        info.className = "info";
+
+        const titleRow = document.createElement("div");
+        titleRow.className = "title-row";
+
+        const a = document.createElement("a");
+        a.className = "model-link";
+        a.href = m.url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = m.title;
+        titleRow.appendChild(a);
+
+        const pBadge = document.createElement("span");
+        pBadge.className = "badge";
+        pBadge.textContent = m.platform;
+        titleRow.appendChild(pBadge);
+
+        const cBadge = document.createElement("span");
+        cBadge.className = "badge cat";
+        cBadge.textContent = m.cat;
+        titleRow.appendChild(cBadge);
+
+        if (m.note) {
+          const nBadge = document.createElement("span");
+          nBadge.className = "badge note";
+          nBadge.textContent = m.note;
+          titleRow.appendChild(nBadge);
+        }
+        if (m.warn) {
+          const wBadge = document.createElement("span");
+          wBadge.className = "badge warn";
+          wBadge.textContent = m.warn;
+          titleRow.appendChild(wBadge);
+        }
+
+        const sub = document.createElement("div");
+        sub.className = "url-sub";
+        sub.textContent = m.url;
+
+        info.appendChild(titleRow);
+        info.appendChild(sub);
+
+        const actions = document.createElement("div");
+        actions.className = "actions";
+
+        const doneLbl = document.createElement("label");
+        doneLbl.className = "chk";
+        const doneChk = document.createElement("input");
+        doneChk.type = "checkbox";
+        doneChk.checked = st === "done";
+        doneChk.onchange = () => setStatus(m.id, doneChk.checked ? "done" : "pending");
+        doneLbl.appendChild(doneChk);
+        doneLbl.append("Скачано");
+
+        const skipLbl = document.createElement("label");
+        skipLbl.className = "chk";
+        const skipChk = document.createElement("input");
+        skipChk.type = "checkbox";
+        skipChk.checked = st === "skipped";
+        skipChk.onchange = () => setStatus(m.id, skipChk.checked ? "skipped" : "pending");
+        skipLbl.appendChild(skipChk);
+        skipLbl.append("Пропустить");
+
+        actions.appendChild(doneLbl);
+        actions.appendChild(skipLbl);
+
+        row.appendChild(num);
+        row.appendChild(info);
+        row.appendChild(actions);
+        listEl.appendChild(row);
+      });
+    }
+
+    document.getElementById("openNext10Btn").onclick = () => {
+      const pending = getFilteredModels().filter(m => getStatus(m.id) === "pending").slice(0, 10);
+      openUrls(pending);
+    };
+    document.getElementById("openNext5Btn").onclick = () => {
+      const pending = getFilteredModels().filter(m => getStatus(m.id) === "pending").slice(0, 5);
+      openUrls(pending);
+    };
+    document.getElementById("copyNext10Btn").onclick = async () => {
+      const pending = getFilteredModels().filter(m => getStatus(m.id) === "pending").slice(0, 10);
+      if (!pending.length) return alert("Нет нескачанных моделей.");
+      const urls = pending.map(m => m.url).join("\n");
+      try {
+        await navigator.clipboard.writeText(urls);
+        alert(`Скопировано ссылок: ${pending.length}`);
+      } catch {
+        prompt("Скопируйте ссылки (Ctrl+C):", urls);
+      }
+    };
+    document.getElementById("resetBtn").onclick = () => {
+      if (confirm("Сбросить все отметки «Скачано» и «Пропустить»?")) {
+        state = {};
+        saveState();
+        render();
+      }
+    };
+    ["platformFilter", "catFilter", "statusFilter"].forEach(id => {
+      document.getElementById(id).onchange = render;
+    });
+    document.getElementById("searchInput").oninput = render;
+
+    render();
+  </script>
+</body>
+</html>
